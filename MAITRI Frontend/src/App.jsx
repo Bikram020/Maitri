@@ -13,26 +13,37 @@ import Doctors from './components/Doctors'
 import Community from './components/Community'
 import Login from './components/Login'
 import Footer from './components/Footer'
-import ApiTest from './components/ApiTest'
+import Profile from './components/Profile'
+
+// Admin components
+import AdminLayout from './components/admin/AdminLayout'
+import AdminDashboard from './components/admin/AdminDashboard'
+import UserManagement from './components/admin/UserManagement'
+import AppointmentManagement from './components/admin/AppointmentManagement'
+import CommunityManagement from './components/admin/CommunityManagement'
+
 import NotFound from './components/NotFound'
 
-// Import UserContext
+// Import contexts
 import { UserProvider } from './context/UserContext'
+import { ErrorProvider } from './context/ErrorContext'
 
 function AppContent() {
   const location = useLocation()
   const hiddenFooterRoutes = ['/chatbot']
-  const definedRoutes = ['/', '/home', '/chatbot', '/diet-planner', '/doctors', '/community', '/login', '/api-test']
-  const is404Page = !definedRoutes.includes(location.pathname)
+  const definedRoutes = ['/', '/home', '/chatbot', '/diet-planner', '/doctors', '/community', '/login', '/profile', '/admin', '/admin/dashboard', '/admin/users', '/admin/appointments', '/admin/community']
+  const is404Page = !definedRoutes.some(route => location.pathname.startsWith(route))
   const shouldHideFooter = hiddenFooterRoutes.includes(location.pathname) || is404Page
   const shouldHideNavbar = is404Page
   
   // Use HomeNavbar for home page, NavigationNavbar for all other pages
+  // Hide navbar for admin pages
   const isHomePage = location.pathname === '/' || location.pathname === '/home'
+  const isAdminPage = location.pathname.startsWith('/admin')
 
   return (
     <div className="App">
-      {!shouldHideNavbar && (isHomePage ? <HomeNavbar /> : <NavigationNavbar />)}
+      {!shouldHideNavbar && !isAdminPage && (isHomePage ? <HomeNavbar /> : <NavigationNavbar />)}
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/home" element={<Home />} />
@@ -41,21 +52,35 @@ function AppContent() {
         <Route path="/doctors" element={<Doctors />} />
         <Route path="/community" element={<Community />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/api-test" element={<ApiTest />} />
+        <Route path="/profile" element={<Profile />} />
+        
+        {/* Admin Routes */}
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="dashboard" element={<AdminDashboard />} />
+          <Route path="users" element={<UserManagement />} />
+          <Route path="appointments" element={<AppointmentManagement />} />
+          <Route path="community" element={<CommunityManagement />} />
+        </Route>
+        
         {/* 404 Catch-all route - must be last */}
         <Route path="*" element={<NotFound />} />
       </Routes>
-      {!shouldHideFooter && <Footer />}
+      {!shouldHideFooter && !isAdminPage && <Footer />}
     </div>
   )
 }
 
 function App() {
+  console.log('🚀 Maitri App Loading...');
+  
   return (
     <Router>
-      <UserProvider>
-        <AppContent />
-      </UserProvider>
+      <ErrorProvider>
+        <UserProvider>
+          <AppContent />
+        </UserProvider>
+      </ErrorProvider>
     </Router>
   )
 }

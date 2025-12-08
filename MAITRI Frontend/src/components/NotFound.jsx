@@ -5,7 +5,17 @@ const NotFound = () => {
   const navigate = useNavigate()
 
   const goHome = () => {
-    navigate('/')
+    // Check if user is admin
+    const adminToken = localStorage.getItem('adminToken')
+    const adminInfo = localStorage.getItem('adminInfo')
+    
+    if (adminToken && adminInfo) {
+      // Redirect to admin dashboard
+      navigate('/admin/dashboard')
+    } else {
+      // Redirect to home page
+      navigate('/')
+    }
   }
 
   return (
@@ -17,7 +27,7 @@ const NotFound = () => {
         left: 0,
         width: '100vw',
         height: '100vh',
-        background: 'linear-gradient(135deg, #fc8698 0%, #fd8397 100%)',
+        background: 'linear-gradient(135deg, #fce4ec 0%, #f8bbd9 100%)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -44,21 +54,12 @@ const NotFound = () => {
           }}
         >
           <img 
-            src="/dist/404-character-unscreen.gif" 
-            alt="404 Character Animation - Professional 3D woman waving hello" 
+            src="/404-character-unscreen.gif" 
+            alt="404 Character Animation" 
             className="character-gif"
             style={{
               width: '350px',
               height: 'auto'
-            }}
-            onLoad={() => console.log("Specific 404 character from dist loaded successfully!")}
-            onError={(e) => {
-              console.log("Dist 404 character failed, trying public folder");
-              e.target.src = "/404-character-unscreen.gif";
-              e.target.onerror = () => {
-                console.log("All 404 characters failed, using female animation fallback");
-                e.target.src = "/female_animation.gif";
-              };
             }}
           />
         </div>

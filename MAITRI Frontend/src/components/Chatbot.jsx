@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { useUser } from '../context/UserContext'
+import { useError } from '../context/ErrorContext'
 
 const Chatbot = () => {
   const { user } = useUser()
+  const { showError } = useError()
   const [messages, setMessages] = useState([
     {
       id: 1,
@@ -104,6 +106,12 @@ const Chatbot = () => {
 
   const sendMessage = async () => {
     if (inputMessage.trim() === '') return
+
+    // Check if user is logged in
+    if (!user) {
+      showError('Please log in to chat with Maitri AI', 'warning');
+      return;
+    }
 
     const userMessage = {
       id: messages.length + 1,
@@ -346,9 +354,15 @@ const Chatbot = () => {
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
                 onKeyPress={handleKeyPress}
-                placeholder="Type your message to Maitri..."
+                placeholder={user ? "Type your message to Maitri..." : "Please log in to chat with Maitri..."}
+                disabled={!user}
               />
-              <button className="btn btn-primary" type="button" onClick={sendMessage}>
+              <button 
+                className="btn btn-primary" 
+                type="button" 
+                onClick={sendMessage}
+                disabled={!user || inputMessage.trim() === ''}
+              >
                 <i className="fas fa-paper-plane"></i>
               </button>
             </div>

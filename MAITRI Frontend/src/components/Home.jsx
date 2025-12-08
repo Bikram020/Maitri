@@ -6,22 +6,7 @@ const Home = () => {
   const navigate = useNavigate()
 
   useEffect(() => {
-    // Add scroll animations and cloud navigation
-    const cloudItems = document.querySelectorAll('.cloud-item')
-    cloudItems.forEach(item => {
-      item.addEventListener('click', (e) => {
-        const page = item.getAttribute('data-page')
-        if (page) {
-          navigate(`/${page.replace('.html', '')}`)
-        }
-      })
-    })
-
-    return () => {
-      cloudItems.forEach(item => {
-        item.removeEventListener('click', () => {})
-      })
-    }
+    // Component mounted
   }, [navigate])
 
   const scrollToFeatures = () => {
@@ -34,9 +19,9 @@ const Home = () => {
   return (
     <>
       {/* Home Section */}
-      <section id="home" className="hero-section">
+      <section id="home" className="hero-section" style={{ minHeight: '100vh' }}>
         <div className="container-fluid">
-          <div className="row align-items-center hero-content">
+          <div className="row align-items-center hero-content" style={{ minHeight: '50vh' }}>
             <div className="col-lg-6">
               <h1 className="display-4 fw-bold mb-4">Welcome to <span className="text-pink">Maitri</span></h1>
               <p className="lead mb-4">Your trusted companion for women's health and wellness. Get personalized diet plans, find doctors, and connect with a supportive community.</p>
@@ -83,7 +68,7 @@ const Home = () => {
               </div>
             </div>
             <div className="col-lg-6">
-              {/* AI Character Section */}
+              {/* AI Character Component */}
               <AICharacter />
             </div>
           </div>
@@ -98,8 +83,8 @@ const Home = () => {
             <div className="col-md-6 col-lg-3">
               <div className="feature-card text-center p-4" onClick={() => navigate('/chatbot')}>
                 <i className="fas fa-robot fa-3x text-pink mb-3"></i>
-                <h5>AI Assistant - Priya</h5>
-                <p>Chat with Priya, your AI wellness companion for guidance and support</p>
+                <h5>AI Assistant - Maitri</h5>
+                <p>Chat with Maitri, your AI wellness companion for guidance and support</p>
               </div>
             </div>
             <div className="col-md-6 col-lg-3">

@@ -1,62 +1,19 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useContext } from 'react'
+import CommunityApiService, { setTokenExpirationCallback } from '../services/communityApi'
+import { UserContext } from '../context/UserContext'
+import { useError } from '../context/ErrorContext'
 
 const Community = () => {
-  const [posts, setPosts] = useState([
-    {
-      id: 1,
-      author: 'Priya S.',
-      avatar: 'PS',
-      time: '2 hours ago',
-      category: 'Home Remedies',
-      title: 'Natural remedy for period cramps that actually works!',
-      content: 'I\'ve been using this ginger and turmeric tea recipe for months and it really helps with period pain. Boil water with fresh ginger slices, add turmeric powder and honey. Drink it twice a day during your period.',
-      likes: 24,
-      comments: 8,
-      tags: ['period-pain', 'natural-remedies', 'ginger']
-    },
-    {
-      id: 2,
-      author: 'Anonymous',
-      avatar: 'A',
-      time: '5 hours ago',
-      category: 'Support',
-      title: 'Dealing with PCOS - feeling overwhelmed',
-      content: 'Just got diagnosed with PCOS and I\'m feeling scared and confused. Has anyone here dealt with this? What lifestyle changes helped you the most?',
-      likes: 18,
-      comments: 15,
-      tags: ['pcos', 'support', 'lifestyle']
-    },
-    {
-      id: 3,
-      author: 'Meera K.',
-      avatar: 'MK',
-      time: '1 day ago',
-      category: 'Wellness Tips',
-      title: 'My morning routine for better energy',
-      content: 'After struggling with fatigue for months, I found this routine really helps: 1) Drink warm lemon water 2) 10 minutes of yoga 3) Protein-rich breakfast 4) 5 minutes of meditation. Game changer!',
-      likes: 32,
-      comments: 12,
-      tags: ['energy', 'morning-routine', 'wellness']
-    },
-    {
-      id: 4,
-      author: 'Kavya R.',
-      avatar: 'KR',
-      time: '2 days ago',
-      category: 'Nutrition',
-      title: 'Iron-rich recipes that are actually tasty',
-      content: 'Struggling with low iron levels? Try these recipes: spinach and chickpea curry, beetroot and pomegranate salad, and my grandmother\'s ragi porridge recipe. All delicious and iron-packed!',
-      likes: 27,
-      comments: 9,
-      tags: ['iron-deficiency', 'recipes', 'nutrition']
-    }
-  ])
+  const { user } = useContext(UserContext)
+  const { showTokenExpired, showError, showSuccess } = useError()
+  const [posts, setPosts] = useState([])
 
   const [newPost, setNewPost] = useState({
     title: '',
     content: '',
     category: '',
-    isAnonymous: false
+    isAnonymous: false,
+    tags: ''
   })
 
   const [showNewPostForm, setShowNewPostForm] = useState(false)
@@ -68,6 +25,63 @@ const Community = () => {
   const [likedPosts, setLikedPosts] = useState(new Set())
 
   const categories = ['All', 'Home Remedies', 'Support', 'Wellness Tips', 'Nutrition', 'Mental Health', 'Exercise']
+
+  // Load posts and user likes on component mount
+  useEffect(() => {
+    // Set up token expiration callback
+    setTokenExpirationCallback((message) => {
+      showTokenExpired(message);
+    });
+
+    const loadPosts = async () => {
+      try {
+        console.log('📥 Loading posts from database...')
+        const response = await CommunityApiService.getAllPosts()
+        console.log('✅ Posts loaded:', response)
+        
+        // The API returns the array directly (backend sends array, apiClient wraps it, getAllPosts unwraps it)
+        const postsArray = Array.isArray(response) ? response : (response.data || [])
+        console.log('📝 Posts array:', postsArray)
+        setPosts(postsArray)
+        
+        // Load user's liked posts if logged in
+        if (user) {
+          try {
+            const likesResponse = await CommunityApiService.getUserLikes()
+            console.log('✅ User likes loaded:', likesResponse)
+            const likedPostIds = (likesResponse.data || likesResponse || []).map(like => like.post_id)
+            setLikedPosts(new Set(likedPostIds))
+          } catch (likesError) {
+            // If token expired, the callback will handle it, just return early
+            if (likesError.message && (
+              likesError.message.includes('Token has expired') || 
+              likesError.message.includes('Unauthorized') ||
+              likesError.message.includes('jwt expired')
+            )) {
+              console.log('🔐 Token expired while loading likes, callback will handle redirect');
+              return; // Don't continue processing
+            }
+            // For other errors, just log and continue
+            console.warn('⚠️ Failed to load user likes:', likesError);
+          }
+        }
+      } catch (error) {
+        console.error('❌ Error loading posts:', error)
+        // If token expired, the callback will handle it, just return early
+        if (error.message && (
+          error.message.includes('Token has expired') || 
+          error.message.includes('Unauthorized') ||
+          error.message.includes('jwt expired')
+        )) {
+          console.log('🔐 Token expired while loading posts, callback will handle redirect');
+          return; // Don't set empty posts array
+        }
+        setPosts([]) // Set empty array on error to avoid undefined
+      }
+    }
+
+    loadPosts()
+  }, [user, showTokenExpired])
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -87,54 +101,113 @@ const Community = () => {
     ? posts 
     : posts.filter(post => post.category === selectedCategory)
 
-  const handleNewPost = (e) => {
+  const handleNewPost = async (e) => {
     e.preventDefault()
+    
+    if (!user) {
+      showError('Please log in to create a post', 'warning')
+      return
+    }
+    
     if (newPost.title.trim() && newPost.content.trim() && newPost.category) {
-      const post = {
-        id: posts.length + 1,
-        author: newPost.isAnonymous ? 'Anonymous' : 'You',
-        avatar: newPost.isAnonymous ? 'A' : 'Y',
-        time: 'Just now',
-        category: newPost.category,
-        title: newPost.title,
-        content: newPost.content,
-        likes: 0,
-        comments: 0,
-        tags: []
+      try {
+        // Parse tags if they exist
+        const tagsArray = newPost.tags 
+          ? newPost.tags.split(',').map(tag => tag.trim()).filter(tag => tag)
+          : []
+        
+        const postData = {
+          title: newPost.title,
+          content: newPost.content,
+          category: newPost.category,
+          is_anonymous: newPost.isAnonymous,
+          tags: tagsArray
+        }
+        
+        console.log('Sending post data to API:', postData)
+        const createdPost = await CommunityApiService.createPost(postData)
+        console.log('Post created successfully:', createdPost)
+        
+        // Add the new post to the local state
+        const newPostWithDetails = {
+          ...createdPost,
+          author_name: newPost.isAnonymous ? 'Anonymous' : user.full_name,
+          likes_count: 0,
+          comments_count: 0
+        }
+        setPosts([newPostWithDetails, ...posts])
+        
+        // Reset form and close
+        setNewPost({ title: '', content: '', category: '', isAnonymous: false, tags: '' })
+        setShowNewPostForm(false)
+        
+        showSuccess('Post created successfully!')
+      } catch (err) {
+        console.error('Error creating post:', err)
+        showError('Failed to create post. Please try again.')
       }
-      setPosts([post, ...posts])
-      setNewPost({ title: '', content: '', category: '', isAnonymous: false })
-      setShowNewPostForm(false)
     }
   }
 
-  const handleLike = (postId) => {
-    if (likedPosts.has(postId)) {
-      // User already liked this post, so unlike it
+  const handleLike = async (postId) => {
+    if (!user) {
+      showError('Please log in to like posts', 'warning')
+      return
+    }
+    
+    try {
+      console.log('👍 Toggling like for post:', postId)
+      const result = await CommunityApiService.toggleLike(postId)
+      console.log('✅ Like toggled successfully:', result)
+      
+      // Update liked posts set
       setLikedPosts(prev => {
         const newSet = new Set(prev)
-        newSet.delete(postId)
+        if (result.action === 'liked') {
+          newSet.add(postId)
+        } else {
+          newSet.delete(postId)
+        }
         return newSet
       })
+      
+      // Update post likes count in local state
       setPosts(posts.map(post => 
         post.id === postId 
-          ? { ...post, likes: post.likes - 1 }
+          ? { ...post, likes_count: result.likes }
           : post
       ))
-    } else {
-      // User hasn't liked this post yet, so like it
-      setLikedPosts(prev => new Set([...prev, postId]))
-      setPosts(posts.map(post => 
-        post.id === postId 
-          ? { ...post, likes: post.likes + 1 }
-          : post
-      ))
+    } catch (err) {
+      console.error('❌ Error toggling like:', err)
+      // Don't show alert if token expired (user will be redirected automatically)
+      if (!err.message?.includes('Token has expired')) {
+        showError('Failed to update like. Please try again.')
+      }
     }
   }
 
-  const handleDelete = (postId) => {
+  const handleDelete = async (postId) => {
+    if (!user) return
+    
+    // Close dropdown first
+    setOpenDropdown(null)
+    
     if (window.confirm('Are you sure you want to delete this post?')) {
-      setPosts(posts.filter(post => post.id !== postId))
+      try {
+        console.log('🗑️ Deleting post:', postId)
+        await CommunityApiService.deletePost(postId)
+        console.log('✅ Post deleted successfully')
+        
+        // Remove from local state
+        setPosts(posts.filter(post => post.id !== postId))
+        showSuccess('Post deleted successfully!')
+      } catch (err) {
+        console.error('❌ Error deleting post:', err)
+        // Don't show alert if token expired (user will be redirected automatically)
+        if (!err.message?.includes('Token has expired')) {
+          showError('Failed to delete post. Please try again.')
+        }
+      }
     }
   }
 
@@ -143,20 +216,33 @@ const Community = () => {
   }
 
   const handleReport = (postId) => {
-    alert(`Post reported. Thank you for helping keep our community safe!`)
+    showSuccess(`Post reported. Thank you for helping keep our community safe!`)
     setOpenDropdown(null)
   }
 
-  const handleSave = (postId) => {
-    alert(`Post saved to your bookmarks!`)
-    setOpenDropdown(null)
-  }
-
-  const handleComment = (postId) => {
+  const handleComment = async (postId) => {
+    const isShowing = showComments[postId]
+    
+    // Toggle the comments section
     setShowComments(prev => ({
       ...prev,
       [postId]: !prev[postId]
     }))
+    
+    // Fetch comments from database when opening the section
+    if (!isShowing && !postComments[postId]) {
+      try {
+        console.log('💬 Fetching comments for post:', postId)
+        const comments = await CommunityApiService.getComments(postId)
+        console.log('✅ Comments fetched:', comments)
+        setPostComments(prev => ({
+          ...prev,
+          [postId]: comments
+        }))
+      } catch (err) {
+        console.error('❌ Error fetching comments:', err)
+      }
+    }
   }
 
   const handleShare = (postId) => {
@@ -170,40 +256,55 @@ const Community = () => {
     } else {
       // Fallback for browsers that don't support Web Share API
       navigator.clipboard.writeText(`${post.title}\n\n${post.content}\n\nShared from Maitri Community: ${window.location.href}`)
-        .then(() => alert('Post copied to clipboard!'))
-        .catch(() => alert('Unable to share. Please copy the URL manually.'))
+        .then(() => showSuccess('Post copied to clipboard!'))
+        .catch(() => showError('Unable to share. Please copy the URL manually.'))
     }
   }
 
-  const handlePostComment = (postId) => {
+  const handlePostComment = async (postId) => {
+    if (!user) {
+      showError('Please log in to comment', 'warning')
+      return
+    }
+    
     const comment = commentText[postId]?.trim()
     if (comment) {
-      // Add the new comment to the post's comment list
-      const newComment = {
-        id: Date.now(), // Simple ID generation
-        author: 'You',
-        avatar: 'Y',
-        content: comment,
-        time: 'Just now'
+      try {
+        console.log('💬 Posting comment for post:', postId)
+        const newComment = await CommunityApiService.addComment(postId, comment)
+        console.log('✅ Comment posted successfully:', newComment)
+        
+        // Add the author name to the comment
+        const commentWithAuthor = {
+          ...newComment,
+          author_name: user.full_name || user.name
+        }
+        
+        // Update local state with the new comment
+        setPostComments(prev => ({
+          ...prev,
+          [postId]: [...(prev[postId] || []), commentWithAuthor]
+        }))
+        
+        // Update the comments count for the post
+        setPosts(posts.map(post => 
+          post.id === postId 
+            ? { ...post, comments_count: (post.comments_count || 0) + 1 }
+            : post
+        ))
+        
+        // Clear the comment text
+        setCommentText(prev => ({
+          ...prev,
+          [postId]: ''
+        }))
+      } catch (err) {
+        console.error('❌ Error posting comment:', err)
+        // Don't show alert if token expired (user will be redirected automatically)
+        if (!err.message?.includes('Token has expired')) {
+          showError('Failed to post comment. Please try again.')
+        }
       }
-      
-      setPostComments(prev => ({
-        ...prev,
-        [postId]: [...(prev[postId] || []), newComment]
-      }))
-      
-      // Update the comments count for the post
-      setPosts(posts.map(post => 
-        post.id === postId 
-          ? { ...post, comments: post.comments + 1 }
-          : post
-      ))
-      
-      // Clear the comment text
-      setCommentText(prev => ({
-        ...prev,
-        [postId]: ''
-      }))
     }
   }
 
@@ -217,6 +318,30 @@ const Community = () => {
       'Exercise': 'danger'
     }
     return colors[category] || 'primary'
+  }
+
+  const getAvatar = (authorName) => {
+    if (!authorName || authorName === 'Anonymous') return 'A'
+    const names = authorName.split(' ')
+    if (names.length >= 2) {
+      return names[0][0] + names[1][0]
+    }
+    return authorName.substring(0, 2).toUpperCase()
+  }
+
+  const formatTime = (timestamp) => {
+    const now = new Date()
+    const postTime = new Date(timestamp)
+    const diffMs = now - postTime
+    const diffMins = Math.floor(diffMs / 60000)
+    const diffHours = Math.floor(diffMs / 3600000)
+    const diffDays = Math.floor(diffMs / 86400000)
+    
+    if (diffMins < 1) return 'Just now'
+    if (diffMins < 60) return `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`
+    if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`
+    return postTime.toLocaleDateString()
   }
 
   return (
@@ -369,6 +494,17 @@ const Community = () => {
                         ></textarea>
                       </div>
                       <div className="mb-3">
+                        <label className="form-label">Tags (comma-separated)</label>
+                        <input 
+                          type="text"
+                          className="form-control"
+                          value={newPost.tags}
+                          onChange={(e) => setNewPost({...newPost, tags: e.target.value})}
+                          placeholder="e.g. period-pain, natural-remedies, ginger"
+                        />
+                        <small className="text-muted">Optional: Add tags to help others find your post</small>
+                      </div>
+                      <div className="mb-3">
                         <div className="form-check">
                           <input 
                             className="form-check-input"
@@ -407,27 +543,18 @@ const Community = () => {
                       {/* Post Header */}
                       <div className="d-flex align-items-center mb-3">
                         <div className="avatar-circle me-3">
-                          {post.avatar}
+                          {getAvatar(post.author_name || post.author)}
                         </div>
                         <div className="flex-grow-1">
                           <div className="d-flex align-items-center">
-                            <h6 className="mb-0 me-2">{post.author}</h6>
+                            <h6 className="mb-0 me-2">{post.author_name || post.author}</h6>
                             <span className={`badge bg-${getCategoryColor(post.category)}`}>
                               {post.category}
                             </span>
                           </div>
-                          <small className="text-muted">{post.time}</small>
+                          <small className="text-muted">{formatTime(post.created_at || post.time)}</small>
                         </div>
                         <div className="d-flex align-items-center gap-2">
-                          {post.author === 'You' && (
-                            <button 
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={() => handleDelete(post.id)}
-                              title="Delete post"
-                            >
-                              <i className="fas fa-trash"></i>
-                            </button>
-                          )}
                           <div className="position-relative">
                             <button 
                               className="btn btn-sm btn-outline-secondary"
@@ -444,10 +571,12 @@ const Community = () => {
                                   <i className="fas fa-flag me-2"></i>Report
                                 </button>
                                 <button 
-                                  className="dropdown-item" 
-                                  onClick={() => handleSave(post.id)}
+                                  className={`dropdown-item ${Number(post.user_id) === Number(user?.id) ? 'text-danger' : 'text-muted'}`}
+                                  onClick={() => Number(post.user_id) === Number(user?.id) ? handleDelete(post.id) : null}
+                                  style={{ cursor: Number(post.user_id) === Number(user?.id) ? 'pointer' : 'not-allowed' }}
+                                  disabled={Number(post.user_id) !== Number(user?.id)}
                                 >
-                                  <i className="fas fa-bookmark me-2"></i>Save
+                                  <i className="fas fa-trash me-2"></i>Delete
                                 </button>
                               </div>
                             )}
@@ -460,9 +589,9 @@ const Community = () => {
                       <p className="post-content">{post.content}</p>
 
                       {/* Post Tags */}
-                      {post.tags.length > 0 && (
+                      {post.tags && post.tags.length > 0 && (
                         <div className="mb-3">
-                          {post.tags.map(tag => (
+                          {(post.tags || []).map(tag => (
                             <span key={tag} className="badge bg-light text-dark me-2">
                               #{tag}
                             </span>
@@ -478,14 +607,14 @@ const Community = () => {
                             onClick={() => handleLike(post.id)}
                           >
                             <i className={`fas fa-heart me-1 ${likedPosts.has(post.id) ? 'text-white' : ''}`}></i>
-                            {post.likes}
+                            {post.likes_count || 0}
                           </button>
                           <button 
                             className="btn btn-sm btn-outline-primary"
                             onClick={() => handleComment(post.id)}
                           >
                             <i className="fas fa-comment me-1"></i>
-                            {post.comments}
+                            {post.comments_count || 0}
                           </button>
                           <button 
                             className="btn btn-sm btn-outline-primary"
@@ -534,47 +663,24 @@ const Community = () => {
                             </div>
                           </div>
                           <div className="comments-list">
-                            {/* User's new comments */}
-                            {postComments[post.id]?.map(comment => (
-                              <div key={comment.id} className="d-flex mb-2">
-                                <div className="avatar-circle me-2" style={{width: '32px', height: '32px', fontSize: '0.8rem'}}>
-                                  {comment.avatar}
-                                </div>
-                                <div className="flex-grow-1">
-                                  <div className="bg-light p-2 rounded">
-                                    <small className="fw-bold">{comment.author}</small>
-                                    <p className="mb-0 small">{comment.content}</p>
+                            {postComments[post.id]?.length > 0 ? (
+                              postComments[post.id].map(comment => (
+                                <div key={comment.id} className="d-flex mb-2">
+                                  <div className="avatar-circle me-2" style={{width: '32px', height: '32px', fontSize: '0.8rem'}}>
+                                    {getAvatar(comment.author_name)}
                                   </div>
-                                  <small className="text-muted">{comment.time}</small>
+                                  <div className="flex-grow-1">
+                                    <div className="bg-light p-2 rounded">
+                                      <small className="fw-bold">{comment.author_name}</small>
+                                      <p className="mb-0 small">{comment.content}</p>
+                                    </div>
+                                    <small className="text-muted">{formatTime(comment.created_at)}</small>
+                                  </div>
                                 </div>
-                              </div>
-                            ))}
-                            
-                            {/* Existing sample comments */}
-                            <div className="d-flex mb-2">
-                              <div className="avatar-circle me-2" style={{width: '32px', height: '32px', fontSize: '0.8rem'}}>
-                                JS
-                              </div>
-                              <div className="flex-grow-1">
-                                <div className="bg-light p-2 rounded">
-                                  <small className="fw-bold">Jane S.</small>
-                                  <p className="mb-0 small">Thank you for sharing this! I'll definitely try it.</p>
-                                </div>
-                                <small className="text-muted">2 minutes ago</small>
-                              </div>
-                            </div>
-                            <div className="d-flex mb-2">
-                              <div className="avatar-circle me-2" style={{width: '32px', height: '32px', fontSize: '0.8rem'}}>
-                                A
-                              </div>
-                              <div className="flex-grow-1">
-                                <div className="bg-light p-2 rounded">
-                                  <small className="fw-bold">Anonymous</small>
-                                  <p className="mb-0 small">This really helped me too. Natural remedies are the best!</p>
-                                </div>
-                                <small className="text-muted">5 minutes ago</small>
-                              </div>
-                            </div>
+                              ))
+                            ) : (
+                              <p className="text-muted text-center small">No comments yet. Be the first to comment!</p>
+                            )}
                           </div>
                         </div>
                       )}

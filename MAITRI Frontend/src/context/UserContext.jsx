@@ -3,6 +3,9 @@ import ApiService from '../services/api'
 
 const UserContext = createContext()
 
+// Export UserContext so it can be imported in other components
+export { UserContext }
+
 export const useUser = () => {
   const context = useContext(UserContext)
   if (!context) {
@@ -16,24 +19,55 @@ export const UserProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [token, setToken] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [initialLoading, setInitialLoading] = useState(true)
 
   // Load user data and token from localStorage on app start
   useEffect(() => {
     const savedUser = localStorage.getItem('maitriUser')
     const savedToken = localStorage.getItem('maitriToken')
     
+    console.log('🔄 Loading saved auth state:', {
+      hasUser: !!savedUser,
+      hasToken: !!savedToken
+    })
+    
     if (savedUser && savedToken) {
-      const userData = JSON.parse(savedUser)
-      setUser(userData)
-      setToken(savedToken)
-      setIsAuthenticated(true)
+      try {
+        const userData = JSON.parse(savedUser)
+        
+        // Validate that the token is not empty or invalid
+        if (savedToken === 'null' || savedToken === 'undefined' || savedToken.trim() === '') {
+          console.warn('⚠️ Invalid token found, clearing auth state')
+          localStorage.removeItem('maitriUser')
+          localStorage.removeItem('maitriToken')
+        } else {
+          setUser(userData)
+          setToken(savedToken)
+          setIsAuthenticated(true)
+          console.log('✅ Auth state restored:', { userId: userData.id, email: userData.email })
+        }
+      } catch (error) {
+        console.error('❌ Error parsing saved user data:', error)
+        localStorage.removeItem('maitriUser')
+        localStorage.removeItem('maitriToken')
+      }
     }
+    
+    setInitialLoading(false)
   }, [])
 
   const login = async (email, password) => {
     setLoading(true)
     try {
       const response = await ApiService.login(email, password)
+      
+      // Check if user is admin - don't store in UserContext if admin
+      const userRole = response.user.role?.toUpperCase()
+      if (userRole === 'ADMIN') {
+        // Return success but don't store in regular user context
+        // Admin login will be handled in Login.jsx
+        return { success: true, user: response.user, token: response.token }
+      }
       
       const userData = {
         id: response.user.id,
@@ -119,6 +153,7 @@ export const UserProvider = ({ children }) => {
       isAuthenticated,
       token,
       loading,
+      initialLoading,
       login,
       signup,
       logout,

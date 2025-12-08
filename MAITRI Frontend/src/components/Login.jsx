@@ -94,8 +94,18 @@ const Login = () => {
         const result = await login(formData.email, formData.password)
         
         if (result.success) {
-          setSuccessMessage('Welcome back to Maitri!')
-          setTimeout(() => navigate('/home'),1500) // Navigate after 1.5 seconds
+          // Check if user is admin and redirect accordingly
+          const userRole = result.user?.role?.toUpperCase()
+          if (userRole === 'ADMIN') {
+            // Store admin token and info for admin panel
+            localStorage.setItem('adminToken', result.token)
+            localStorage.setItem('adminInfo', JSON.stringify(result.user))
+            setSuccessMessage('Welcome back, Admin!')
+            setTimeout(() => navigate('/admin/dashboard'), 1500)
+          } else {
+            setSuccessMessage('Welcome back to Maitri!')
+            setTimeout(() => navigate('/home'), 1500)
+          }
         } else {
           setErrors({ general: result.error || 'Login failed. Please check your credentials.' })
         }

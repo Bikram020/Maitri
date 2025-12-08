@@ -8,21 +8,21 @@ taskkill /F /IM npm.exe 2>nul
 timeout /t 2 /nobreak >nul
 
 echo Starting Backend Server...
-start "MAITRI Backend" cmd /k "cd /d "D:\MAITRI BEE\MAITRI Backend" & node server.js"
+start "MAITRI Backend" cmd /k "cd /d "c:\Users\bikra\code\Backend\MAITRI BEE\MAITRI Backend" & node server.js"
 
 REM Wait for backend to start
 timeout /t 3 /nobreak >nul
 
 echo Starting Frontend Server...
-start "MAITRI Frontend" cmd /k "cd /d "D:\MAITRI BEE\MAITRI Frontend" & npm run dev"
+start "MAITRI Frontend" cmd /k "cd /d "c:\Users\bikra\code\Backend\MAITRI BEE\MAITRI Frontend" & npm run dev"
 
 echo.
 echo MAITRI Application is starting...
 echo Backend: http://localhost:8080
 echo Frontend: http://localhost:5173
 echo.
-echo Press any key to exit...
-pause >nul
+echo Both servers are starting in separate windows...
+echo Wait for both to fully load, then open: http://localhost:5173
 echo.
 echo Press any key to exit...
 pause >nul

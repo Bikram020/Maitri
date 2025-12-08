@@ -67,47 +67,32 @@ const NavigationNavbar = () => {
           </ul>
           <div className="navbar-nav">
             {isAuthenticated ? (
-              <div className="nav-item dropdown">
-                <a 
-                  className="nav-link dropdown-toggle d-flex align-items-center" 
-                  href="#" 
-                  role="button" 
-                  data-bs-toggle="dropdown" 
-                  aria-expanded="false"
-                  style={{ textDecoration: 'none' }}
+              <Link 
+                to="/profile"
+                className="nav-link d-flex align-items-center"
+                style={{ textDecoration: 'none' }}
+              >
+                <div 
+                  className="user-avatar me-2"
+                  style={{
+                    width: '35px',
+                    height: '35px',
+                    borderRadius: '50%',
+                    backgroundColor: '#ffc0cb',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'white',
+                    fontWeight: 'bold',
+                    fontSize: '14px'
+                  }}
                 >
-                  <div 
-                    className="user-avatar me-2"
-                    style={{
-                      width: '35px',
-                      height: '35px',
-                      borderRadius: '50%',
-                      backgroundColor: '#ffc0cb',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: 'white',
-                      fontWeight: 'bold',
-                      fontSize: '14px'
-                    }}
-                  >
-                    {user?.name?.charAt(0)?.toUpperCase() || 'U'}
-                  </div>
-                  <span className="text-white fw-bold">{user?.name || 'User'}</span>
-                </a>
-                <ul className="dropdown-menu dropdown-menu-end">
-                  <li><a className="dropdown-item" href="#"><i className="fas fa-user me-2"></i>Profile</a></li>
-                  <li><a className="dropdown-item" href="#"><i className="fas fa-cog me-2"></i>Settings</a></li>
-                  <li><hr className="dropdown-divider" /></li>
-                  <li>
-                    <button className="dropdown-item" onClick={handleLogout}>
-                      <i className="fas fa-sign-out-alt me-2"></i>Logout
-                    </button>
-                  </li>
-                </ul>
-              </div>
+                  {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+                </div>
+                <span className="text-white fw-bold">{user?.name || 'User'}</span>
+              </Link>
             ) : (
-              <Link className="nav-link profile-icon" to="/login">
+              <Link className="nav-link profile-icon" to="/profile">
                 <i className="fas fa-user-circle fa-2x text-pink"></i>
               </Link>
             )}

@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
+const { connectionPromise } = require('./config/database');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
@@ -16,6 +17,11 @@ app.use(express.urlencoded({ extended: true }));
 // Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/chatbot', require('./routes/chatbot'));
+app.use('/api/diet-planner', require('./routes/dietPlanner'));
+app.use('/api/appointments', require('./routes/appointment'));
+app.use('/api/community', require('./routes/community'));
+app.use('/api/admin', require('./routes/admin'));
+app.use('/api/period-tracker', require('./routes/periodTracker'));
 
 // Test route
 app.get('/api/health', (req, res) => {
@@ -60,9 +66,31 @@ app.use('*', (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 MAITRI Backend Server running on http://localhost:${PORT}`);
-  console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
-});
+// Start server after database connection is established
+async function startServer() {
+  try {
+    // Wait for database connection
+    await connectionPromise;
+    
+    app.listen(PORT, () => {
+      console.log(`🚀 MAITRI Backend Server running on http://localhost:${PORT}`);
+      console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
+      console.log(`🔐 JWT Secret: ${process.env.JWT_SECRET ? '✅ Configured' : '❌ NOT CONFIGURED'}`);
+      console.log(`📡 CORS enabled for: http://localhost:5173, http://127.0.0.1:5173`);
+      console.log(`\n📋 Available endpoints:`);
+      console.log(`   - POST /api/auth/register`);
+      console.log(`   - POST /api/auth/login`);
+      console.log(`   - GET  /api/auth/profile`);
+      console.log(`   - POST /api/appointments/book`);
+      console.log(`   - GET  /api/appointments/my-appointments`);
+    });
+  } catch (error) {
+    console.error('❌ Failed to start server:', error.message);
+    process.exit(1);
+  }
+}
+
+// Start the server
+startServer();
 
 module.exports = app;

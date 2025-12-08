@@ -1,25 +1,121 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useUser } from '../context/UserContext'
+import { useError } from '../context/ErrorContext'
+import appointmentApiService, { setTokenExpirationCallback } from '../services/appointmentApi'
+
+// Add custom styles for time slot buttons
+const timeSlotStyles = `
+  .time-slot-btn {
+    transition: all 0.2s ease;
+    border-radius: 6px !important;
+    font-weight: 500;
+    font-size: 0.9rem;
+    padding: 10px 8px !important;
+    min-height: 42px;
+    border: 1.5px solid #e9ecef !important;
+    background-color: #ffffff !important;
+    color: #495057 !important;
+  }
+  
+  .time-slot-btn:hover {
+    border-color: #007bff !important;
+    color: #007bff !important;
+    background-color: #f8f9fa !important;
+    transform: none;
+  }
+  
+  .time-slot-btn.btn-primary {
+    background-color: #007bff !important;
+    border-color: #007bff !important;
+    color: white !important;
+  }
+  
+  .time-slot-btn.btn-primary:hover {
+    background-color: #0056b3 !important;
+    border-color: #0056b3 !important;
+    color: white !important;
+  }
+  
+  .time-slots-grid {
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 10px 0;
+  }
+  
+  .time-slots-grid .row {
+    margin: 0;
+  }
+  
+  .time-slots-grid .col-4 {
+    padding: 2px;
+  }
+
+  .col-lg-6:nth-child(1) .doctor-avatar {
+    transform: scale(1.5);
+    object-fit: cover;
+  }
+
+  .col-lg-6:nth-child(2) .doctor-avatar {
+    object-position: center 40%;
+    transform: scale(1.2);
+  }
+
+  .col-lg-6:nth-child(3) .doctor-avatar {
+    object-position: center 40%;
+    transform: scale(1.2);
+  }
+
+  .col-lg-6:nth-child(4) .doctor-avatar {
+    object-position: center 60%;
+    transform: scale(1.3);
+  }
+
+  .col-lg-6:nth-child(5) .doctor-avatar {
+    object-position: center 60%;
+    transform: scale(1.3);
+  }
+`;
 
 const Doctors = () => {
   const navigate = useNavigate()
+  const { isAuthenticated, user } = useUser()
+  const { showTokenExpired, showError, showSuccess } = useError()
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedSpecialization, setSelectedSpecialization] = useState('')
   const [selectedLocation, setSelectedLocation] = useState('')
   const [sortByRating, setSortByRating] = useState(false)
   const [likedDoctors, setLikedDoctors] = useState([])
+  const [showBookingModal, setShowBookingModal] = useState(false)
+  const [selectedDoctor, setSelectedDoctor] = useState(null)
+  const [availableTimeSlots, setAvailableTimeSlots] = useState([])
+  const [loadingSlots, setLoadingSlots] = useState(false)
+  const [bookingForm, setBookingForm] = useState({
+    date: '',
+    timeSlot: '',
+    consultationType: 'video',
+    symptoms: '',
+    additionalNotes: ''
+  })
+
+  // Set up token expiration callback
+  useEffect(() => {
+    setTokenExpirationCallback((message) => {
+      showTokenExpired(message);
+    });
+  }, [showTokenExpired]);
 
   // Sample doctors data
   const doctors = [
     {
       id: 1,
-      name: 'Dr. Priya Sharma',
-      specialization: 'Gynecologist',
-      experience: '12 years',
+      name: 'Dr. Bikramaditya Singh',
+      specialization: 'General Physician',
+      experience: '6 years',
       rating: 4.8,
       location: 'Mumbai',
       price: '₹800',
-      image: '/dist/Priya.jpg',
+      image: '/dist/Bikramaditya.jpg',
       availability: 'Available Today',
       languages: ['English', 'Hindi', 'Marathi'],
       education: 'MBBS, MD (Obstetrics & Gynecology)',
@@ -27,13 +123,13 @@ const Doctors = () => {
     },
     {
       id: 2,
-      name: 'Dr. Rajesh Kumar',
-      specialization: 'General Physician',
-      experience: '10 years',
+      name: 'Dr. Channpreet Kaur',
+      specialization: 'Gynecologist',
+      experience: '4 years',
       rating: 4.6,
       location: 'Delhi',
       price: '₹500',
-      image: '/dist/Rajesh.jpg',
+      image: '/dist/Channpreet.jpg',
       availability: 'Available Today',
       languages: ['English', 'Hindi'],
       education: 'MBBS, MD (Internal Medicine)',
@@ -41,13 +137,13 @@ const Doctors = () => {
     },
     {
       id: 3,
-      name: 'Dr. Anita Patel',
+      name: 'Dr. Bhumi Chawla',
       specialization: 'Dermatologist',
-      experience: '8 years',
-      rating: 4.6,
+      experience: '5 years',
+      rating: 2,
       location: 'Delhi',
       price: '₹600',
-      image: '/dist/Anita.jpg',
+      image: '/dist/Bhumi.jpg',
       availability: 'Available Tomorrow',
       languages: ['English', 'Hindi', 'Gujarati'],
       education: 'MBBS, MD (Dermatology)',
@@ -55,13 +151,13 @@ const Doctors = () => {
     },
     {
       id: 4,
-      name: 'Dr. Amit Singh',
+      name: 'Dr. Astha',
       specialization: 'Endocrinologist',
       experience: '14 years',
       rating: 4.9,
       location: 'Bangalore',
       price: '₹750',
-      image: '/dist/Amit.jpg',
+      image: '/dist/Astha.jpg',
       availability: 'Available Today',
       languages: ['English', 'Hindi', 'Kannada'],
       education: 'MBBS, MD (Endocrinology)',
@@ -69,13 +165,13 @@ const Doctors = () => {
     },
     {
       id: 5,
-      name: 'Dr. Kavitha Reddy',
+      name: 'Dr. Drishti Singla',
       specialization: 'Nutritionist',
       experience: '6 years',
       rating: 4.7,
       location: 'Bangalore',
       price: '₹500',
-      image: '/dist/Kavitha.jpg',
+      image: '/dist/Drishti.jpg',
       availability: 'Available Today',
       languages: ['English', 'Telugu', 'Tamil'],
       education: 'MSc (Nutrition), PhD (Food Science)',
@@ -232,11 +328,149 @@ const Doctors = () => {
   }
 
   const handleBookConsultation = (doctor) => {
-    alert(`Booking consultation with ${doctor.name}. This feature will be available soon!`)
+    // Check authentication first
+    if (!isAuthenticated || !user) {
+      showError('Please login to book an appointment', 'warning');
+      navigate('/login');
+      return;
+    }
+
+    setSelectedDoctor(doctor)
+    setShowBookingModal(true)
+    // Reset form and available slots
+    setBookingForm({
+      date: '',
+      timeSlot: '',
+      consultationType: 'video',
+      symptoms: '',
+      additionalNotes: ''
+    })
+    setAvailableTimeSlots([])
+  }
+
+  const handleBookingSubmit = async (e) => {
+    e.preventDefault()
+    
+    // Check authentication first
+    if (!isAuthenticated || !user) {
+      showError('Please login to book an appointment', 'warning');
+      navigate('/login');
+      return;
+    }
+    
+    try {
+      // Prepare appointment data for backend
+      const appointmentData = {
+        doctorId: selectedDoctor.id,
+        doctorName: selectedDoctor.name,
+        doctorSpecialization: selectedDoctor.specialization,
+        doctorLocation: selectedDoctor.location,
+        doctorPrice: selectedDoctor.price,
+        appointmentDate: bookingForm.date,
+        timeSlot: bookingForm.timeSlot,
+        consultationType: bookingForm.consultationType,
+        symptoms: bookingForm.symptoms,
+        additionalNotes: bookingForm.additionalNotes
+      }
+
+      // Call backend API to book appointment
+      const response = await appointmentApiService.bookAppointment(appointmentData)
+      
+      if (response.success) {
+        // Format date nicely
+        const formattedDate = new Date(bookingForm.date).toLocaleDateString('en-US', { 
+          weekday: 'short', 
+          year: 'numeric', 
+          month: 'short', 
+          day: 'numeric' 
+        })
+        
+        showSuccess(
+          `✅ Consultation booked successfully with ${selectedDoctor.name}\n` +
+          `📅 ${formattedDate} at ${bookingForm.timeSlot}`,
+          5000
+        )
+        setShowBookingModal(false)
+        // Reset booking form
+        setBookingForm({
+          date: '',
+          timeSlot: '',
+          consultationType: 'video',
+          symptoms: '',
+          additionalNotes: ''
+        })
+        setAvailableTimeSlots([])
+      } else {
+        throw new Error(response.message || 'Failed to book appointment')
+      }
+      
+    } catch (error) {
+      console.error('Error booking appointment:', error)
+      
+      // Handle session expiration
+      if (error.message.includes('session has expired') || error.message.includes('login again')) {
+        showError(error.message)
+        navigate('/login')
+        return
+      }
+      
+      // Handle slot unavailability (409 conflict)
+      if (error.message.includes('already booked') || error.message.includes('SLOT_UNAVAILABLE')) {
+        showError(`⚠️ ${error.message}\n\n💡 Tip: Try selecting a different time slot or date.`, 'warning')
+        return
+      }
+      
+      showError(`❌ Failed to book appointment: ${error.message}`)
+    }
+  }
+
+  // Format time from 24-hour to display format for time slot buttons
+  const formatTimeSlot = (time24) => {
+    // For the button display, just show the time in 24-hour format like "09:00"
+    return time24;
+  }
+
+  // Fetch available time slots for selected doctor and date
+  const fetchAvailableSlots = async (doctorId, date) => {
+    if (!doctorId || !date) return
+    
+    setLoadingSlots(true)
+    try {
+      const response = await fetch(`http://localhost:8080/api/appointments/doctor/${doctorId}/available-slots?date=${date}`)
+      const data = await response.json()
+      
+      if (data.success) {
+        setAvailableTimeSlots(data.availableSlots || [])
+        // Reset time slot selection when slots change
+        setBookingForm(prev => ({ ...prev, timeSlot: '' }))
+      } else {
+        showError('Failed to fetch available time slots')
+        setAvailableTimeSlots([])
+      }
+    } catch (error) {
+      console.error('Error fetching available slots:', error)
+      showError('Failed to fetch available time slots')
+      setAvailableTimeSlots([])
+    } finally {
+      setLoadingSlots(false)
+    }
+  }
+
+  const handleFormChange = (field, value) => {
+    setBookingForm(prev => ({
+      ...prev,
+      [field]: value
+    }))
+    
+    // Fetch available slots when date changes
+    if (field === 'date' && value && selectedDoctor) {
+      fetchAvailableSlots(selectedDoctor.id, value)
+    }
   }
 
   return (
     <>
+      <style>{timeSlotStyles}</style>
       {/* Header Section */}
       <section className="hero-section doctors-hero">
         <div className="container-fluid">
@@ -444,6 +678,219 @@ const Doctors = () => {
           </div>
         </div>
       </section>
+
+      {/* Booking Consultation Modal */}
+      {showBookingModal && (
+        <div className="modal fade show" style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex="-1">
+          <div className="modal-dialog modal-lg">
+            <div className="modal-content">
+              {/* Modal Header */}
+              <div className="modal-header" style={{ backgroundColor: '#e91e63', color: 'white' }}>
+                <h5 className="modal-title">
+                  <i className="fas fa-calendar-plus me-2"></i>
+                  Book Your Consultation
+                </h5>
+                <button 
+                  type="button" 
+                  className="btn-close btn-close-white" 
+                  onClick={() => setShowBookingModal(false)}
+                ></button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="modal-body p-4">
+                <p className="text-muted mb-4">Schedule your appointment with {selectedDoctor?.name}</p>
+
+                {/* Doctor Info Card */}
+                <div className="doctor-booking-card mb-4 p-3 rounded" style={{ backgroundColor: '#e91e63', color: 'white' }}>
+                  <div className="d-flex align-items-center">
+                    <div className="doctor-avatar me-3">
+                      <div 
+                        className="rounded-circle d-flex align-items-center justify-content-center"
+                        style={{ width: '60px', height: '60px', backgroundColor: 'rgba(255,255,255,0.2)' }}
+                      >
+                        <i className="fas fa-user-md fa-2x"></i>
+                      </div>
+                    </div>
+                    <div>
+                      <h5 className="mb-1">{selectedDoctor?.name}</h5>
+                      <p className="mb-1">
+                        <i className="fas fa-stethoscope me-1"></i>
+                        {selectedDoctor?.specialization}
+                      </p>
+                      <p className="mb-0">
+                        <i className="fas fa-map-marker-alt me-1"></i>
+                        {selectedDoctor?.location} • <i className="fas fa-rupee-sign me-1"></i>{selectedDoctor?.price}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <form onSubmit={handleBookingSubmit}>
+                  {/* Date & Time Section */}
+                  <div className="booking-section mb-4">
+                    <h6 className="section-title mb-3">
+                      <i className="fas fa-calendar-alt me-2 text-pink"></i>
+                      Select Date & Time
+                    </h6>
+                    <div className="row">
+                      <div className="col-md-6">
+                        <label className="form-label">Select Date <span className="text-danger">*</span></label>
+                        <input 
+                          type="date" 
+                          className="form-control"
+                          value={bookingForm.date}
+                          onChange={(e) => handleFormChange('date', e.target.value)}
+                          required
+                          min={new Date().toISOString().split('T')[0]}
+                        />
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">Available Time Slots <span className="text-danger">*</span></label>
+                        {!bookingForm.date ? (
+                          <div className="alert alert-info">
+                            <i className="fas fa-info-circle me-2"></i>
+                            Please select a date first
+                          </div>
+                        ) : loadingSlots ? (
+                          <div className="alert alert-secondary">
+                            <i className="fas fa-spinner fa-spin me-2"></i>
+                            Loading available slots...
+                          </div>
+                        ) : availableTimeSlots.length === 0 ? (
+                          <div className="alert alert-warning">
+                            <i className="fas fa-exclamation-triangle me-2"></i>
+                            No available slots for this date
+                          </div>
+                        ) : (
+                          <div className="time-slots-grid">
+                            <div className="row g-2">
+                              {availableTimeSlots.map((timeSlot) => {
+                                const isSelected = bookingForm.timeSlot === timeSlot;
+                                return (
+                                  <div key={timeSlot} className="col-4">
+                                    <button
+                                      type="button"
+                                      className={`time-slot-btn w-100 ${
+                                        isSelected 
+                                          ? 'btn btn-primary' 
+                                          : 'btn'
+                                      }`}
+                                      onClick={() => handleFormChange('timeSlot', timeSlot)}
+                                    >
+                                      {timeSlot}
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            <small className="text-muted mt-2 d-block">
+                              <i className="fas fa-info-circle me-1"></i>
+                              Available: 9:00 AM - 5:30 PM (30-minute slots)
+                            </small>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Consultation Type */}
+                  <div className="booking-section mb-4">
+                    <h6 className="section-title mb-3">
+                      <i className="fas fa-video me-2 text-pink"></i>
+                      Consultation Type
+                    </h6>
+                    <div className="row">
+                      <div className="col-md-6">
+                        <div 
+                          className={`consultation-type-card p-3 rounded border cursor-pointer ${bookingForm.consultationType === 'video' ? 'border-pink bg-light' : 'border-secondary'}`}
+                          onClick={() => handleFormChange('consultationType', 'video')}
+                        >
+                          <div className="text-center">
+                            <i className="fas fa-video fa-2x text-pink mb-2"></i>
+                            <h6>Video Call</h6>
+                            <small className="text-muted">Online consultation</small>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="col-md-6">
+                        <div 
+                          className={`consultation-type-card p-3 rounded border cursor-pointer ${bookingForm.consultationType === 'person' ? 'border-pink bg-light' : 'border-secondary'}`}
+                          onClick={() => handleFormChange('consultationType', 'person')}
+                        >
+                          <div className="text-center">
+                            <i className="fas fa-hospital fa-2x text-secondary mb-2"></i>
+                            <h6>In-Person</h6>
+                            <small className="text-muted">Visit clinic</small>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Medical Information */}
+                  <div className="booking-section mb-4">
+                    <h6 className="section-title mb-3">
+                      <i className="fas fa-notes-medical me-2 text-pink"></i>
+                      Medical Information
+                    </h6>
+                    <div className="row">
+                      <div className="col-md-6">
+                        <label className="form-label">Symptoms/Reason for consultation <span className="text-danger">*</span></label>
+                        <textarea 
+                          className="form-control"
+                          rows="4"
+                          placeholder="Describe your symptoms or reason for consultation..."
+                          value={bookingForm.symptoms}
+                          onChange={(e) => handleFormChange('symptoms', e.target.value)}
+                          required
+                        ></textarea>
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">Additional notes</label>
+                        <textarea 
+                          className="form-control"
+                          rows="4"
+                          placeholder="Any additional information..."
+                          value={bookingForm.additionalNotes}
+                          onChange={(e) => handleFormChange('additionalNotes', e.target.value)}
+                        ></textarea>
+                        <small className="text-muted">Optional</small>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Privacy Notice */}
+                  <div className="privacy-notice mb-4 p-3 bg-light rounded">
+                    <small className="text-muted">
+                      <i className="fas fa-lock me-1"></i>
+                      Your information is secure and confidential
+                    </small>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="d-flex justify-content-between">
+                    <button 
+                      type="button" 
+                      className="btn btn-secondary"
+                      onClick={() => setShowBookingModal(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button 
+                      type="submit" 
+                      className="btn btn-pink px-4"
+                    >
+                      <i className="fas fa-calendar-check me-2"></i>
+                      Book Now
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }

@@ -75,6 +75,23 @@ class ApiService {
       },
     });
   }
+
+  async updateProfile(updateData, token) {
+    console.log('=== API SERVICE DEBUG ===');
+    console.log('updateData received:', updateData);
+    console.log('JSON stringified:', JSON.stringify(updateData));
+    console.log('token:', token ? 'Present' : 'Missing');
+    console.log('========================');
+    
+    return this.makeRequest('/profile', {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(updateData),
+    });
+  }
 }
 
 export default new ApiService();

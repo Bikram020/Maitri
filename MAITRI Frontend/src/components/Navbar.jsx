@@ -58,7 +58,7 @@ const Navbar = () => {
             </li>
           </ul>
           <div className="navbar-nav">
-            <Link className="nav-link profile-icon" to="/login">
+            <Link className="nav-link profile-icon" to="/profile">
               <i className="fas fa-user-circle fa-2x text-pink"></i>
             </Link>
           </div>
