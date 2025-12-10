@@ -9,8 +9,11 @@ router.use(verifyToken);
 // Create a new period cycle
 router.post('/cycles', async (req, res) => {
   try {
-    const userId = req.user.id;
+    console.log('🔍 DEBUG req.user:', JSON.stringify(req.user, null, 2));
+    const userId = req.user.userId;
     const cycleData = req.body;
+    
+    console.log('📝 POST /cycles - User ID:', userId, 'Data:', cycleData);
     
     // Validate required fields
     if (!cycleData.start_date) {
@@ -68,10 +71,14 @@ router.post('/cycles', async (req, res) => {
 // Get all cycles for the authenticated user
 router.get('/cycles', async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const limit = parseInt(req.query.limit) || 50;
     
+    console.log('📋 GET /cycles - User ID:', userId, 'Limit:', limit);
+    
     const cycles = await PeriodTracker.getUserCycles(userId, limit);
+    
+    console.log('📋 Returning cycles:', cycles.length, 'cycles');
     
     res.json({
       success: true,
@@ -91,7 +98,7 @@ router.get('/cycles', async (req, res) => {
 // Get a specific cycle by ID
 router.get('/cycles/:id', async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const cycleId = req.params.id;
     
     const cycle = await PeriodTracker.getCycleById(cycleId, userId);
@@ -120,7 +127,7 @@ router.get('/cycles/:id', async (req, res) => {
 // Update a cycle
 router.put('/cycles/:id', async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const cycleId = req.params.id;
     const updateData = req.body;
     
@@ -163,7 +170,7 @@ router.put('/cycles/:id', async (req, res) => {
 // Delete a cycle
 router.delete('/cycles/:id', async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const cycleId = req.params.id;
     
     const cycle = await PeriodTracker.deleteCycle(cycleId, userId);
@@ -193,7 +200,7 @@ router.delete('/cycles/:id', async (req, res) => {
 // Get cycle statistics
 router.get('/stats', async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     
     const stats = await PeriodTracker.getCycleStats(userId);
     
@@ -214,7 +221,7 @@ router.get('/stats', async (req, res) => {
 // Get prediction for next period
 router.get('/prediction', async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     
     const prediction = await PeriodTracker.getPrediction(userId);
     

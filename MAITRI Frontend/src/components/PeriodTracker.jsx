@@ -26,19 +26,31 @@ const PeriodTracker = () => {
 
   const fetchCyclesData = async () => {
     try {
+      console.log('Fetching cycles data...');
       setLoading(true);
       setError(null);
       
       // Fetch cycles
       const cyclesResponse = await periodTrackerApi.getCycles();
+      console.log('Cycles response:', cyclesResponse);
+      
       if (cyclesResponse.success) {
+        console.log('Setting cycles:', cyclesResponse.data);
         setCycles(cyclesResponse.data);
+      } else {
+        console.error('Failed to fetch cycles:', cyclesResponse);
       }
       
       // Fetch prediction
-      const predictionResponse = await periodTrackerApi.getPrediction();
-      if (predictionResponse.success && predictionResponse.data) {
-        setPrediction(predictionResponse.data);
+      try {
+        const predictionResponse = await periodTrackerApi.getPrediction();
+        console.log('Prediction response:', predictionResponse);
+        if (predictionResponse.success && predictionResponse.data) {
+          setPrediction(predictionResponse.data);
+        }
+      } catch (predErr) {
+        console.log('No prediction available yet:', predErr.message);
+        // Don't fail the whole fetch if prediction fails
       }
       
       setLoading(false);
@@ -109,11 +121,15 @@ const PeriodTracker = () => {
     }
 
     try {
+      console.log('Submitting cycle data:', formData);
+      
       // Save to database
       const response = await periodTrackerApi.createCycle(formData);
+      console.log('Create cycle response:', response);
       
       if (response.success) {
         // Refresh cycles data
+        console.log('Refreshing cycles data...');
         await fetchCyclesData();
         
         // Reset form
@@ -125,10 +141,13 @@ const PeriodTracker = () => {
         });
 
         alert('Period entry saved successfully! ✅');
+      } else {
+        console.error('Failed to save cycle:', response);
+        alert('Failed to save period entry. Please try again.');
       }
     } catch (err) {
       console.error('Error saving period cycle:', err);
-      alert('Failed to save period entry. Please try again.');
+      alert(`Failed to save period entry: ${err.message}`);
     }
   };
 
@@ -369,9 +388,12 @@ const PeriodTracker = () => {
                   border: 'none',
                   fontWeight: '500',
                   fontSize: '13px',
-                  width: '100%'
+                  width: '100%',
+                  transition: 'all 0.2s ease'
                 }}
                 onClick={() => setShowCalendarModal(true)}
+                onMouseEnter={(e) => e.target.style.backgroundColor = '#c2185b'}
+                onMouseLeave={(e) => e.target.style.backgroundColor = '#e91e63'}
               >
                 <i className="fas fa-calendar-alt me-1"></i>
                 View Calendar
@@ -381,16 +403,19 @@ const PeriodTracker = () => {
               <button 
                 className="btn" 
                 style={{ 
-                  backgroundColor: '#f48fb1', 
+                  backgroundColor: '#e91e63', 
                   color: 'white', 
                   borderRadius: '8px', 
                   padding: '10px',
                   border: 'none',
                   fontWeight: '500',
                   fontSize: '13px',
-                  width: '100%'
+                  width: '100%',
+                  transition: 'all 0.2s ease'
                 }}
                 onClick={() => setShowAddCycleModal(true)}
+                onMouseEnter={(e) => e.target.style.backgroundColor = '#c2185b'}
+                onMouseLeave={(e) => e.target.style.backgroundColor = '#e91e63'}
               >
                 <i className="fas fa-plus-circle me-1"></i>
                 Add Cycle
@@ -430,7 +455,7 @@ const PeriodTracker = () => {
           `}</style>
           <div 
             className="modal-dialog modal-dialog-centered"
-            style={{ animation: 'slideUp 0.4s ease-out', maxWidth: '650px' }}
+            style={{ animation: 'slideUp 0.4s ease-out', maxWidth: '900px' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-content" style={{ maxHeight: '85vh' }}>
@@ -500,14 +525,14 @@ const PeriodTracker = () => {
                     {/* Interactive Calendar Grid */}
                     <div>
                       {/* Weekday Headers */}
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '3px', marginBottom: '3px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '6px', marginBottom: '6px' }}>
                         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
                           <div key={day} style={{ 
                             textAlign: 'center',
-                            fontSize: '10px', 
+                            fontSize: '13px', 
                             fontWeight: '600', 
                             color: '#718096',
-                            padding: '4px 0'
+                            padding: '8px 0'
                           }}>
                             {day}
                           </div>
@@ -515,7 +540,7 @@ const PeriodTracker = () => {
                       </div>
 
                       {/* Calendar Days - 7 columns grid */}
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '3px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '6px' }}>
                         {generateCalendarDays().map((day, index) => {
                           const style = getDayStyle(day);
                           return (
@@ -527,13 +552,13 @@ const PeriodTracker = () => {
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                fontSize: '11px',
-                                borderRadius: '4px',
+                                fontSize: '14px',
+                                borderRadius: '8px',
                                 cursor: day.isCurrentMonth ? 'pointer' : 'default',
                                 transition: 'all 0.2s ease',
                                 position: 'relative',
-                                minHeight: '28px',
-                                maxHeight: '32px'
+                                minHeight: '50px',
+                                maxHeight: '55px'
                               }}
                               className={day.isCurrentMonth ? 'calendar-day' : ''}
                               title={day.isCurrentMonth && isDateInPeriod(day.fullDate) ? '🩸 Period Day' : ''}
@@ -706,7 +731,7 @@ const PeriodTracker = () => {
           >
             <div className="modal-content">
               {/* Modal Header */}
-              <div className="modal-header" style={{ backgroundColor: '#f48fb1', color: 'white' }}>
+              <div className="modal-header" style={{ backgroundColor: '#e91e63', color: 'white' }}>
                 <h5 className="modal-title">
                   <i className="fas fa-plus-circle me-2"></i>
                   Add New Cycle
